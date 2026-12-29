@@ -12,7 +12,7 @@ import { afterAll, beforeAll, beforeEach } from "vitest";
 
 const host = "127.0.0.1";
 const servers: ChildProcess[] = [];
-const origins: string[] = [];
+export const origins: string[] = [];
 let postgres: EmbeddedPostgres;
 export let db: pg.Client;
 

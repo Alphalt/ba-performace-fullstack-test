@@ -14,8 +14,9 @@
     "db:local": "node scripts/local-postgres.mts",
     "db:migrate": "node --env-file-if-exists=.env.local scripts/database.mts migrate",
     "db:reset": "node --env-file-if-exists=.env.local scripts/database.mts reset",
-    "test": "next build && vitest run",
-    "test:case8": "npm test -- -t \"Case 8\" --reporter=verbose --silent=false --hideSkippedTests"
+    "test": "next build && vitest run --exclude tests/browser.test.ts",
+    "test:case8": "npm test -- -t \"Case 8\" --reporter=verbose --silent=false --hideSkippedTests",
+    "test:browser": "next build && vitest run tests/browser.test.ts --reporter=verbose --testTimeout=20000"
   },
   "dependencies": {
     "next": "16.5.3",
@@ -31,6 +32,7 @@
     "embedded-postgres": "17.12.0-beta.19",
     "eslint": "^9.39.5",
     "eslint-config-next": "16.5.3",
+    "playwright-core": "^1.62.1",
     "typescript": "~5.9.3",
     "vitest": "^5.1.2"
   }

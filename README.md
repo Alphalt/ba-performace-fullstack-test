@@ -39,20 +39,23 @@ Run `npm run lint`, `npm run typecheck` and `npm run build`. To check the produc
 
 Running `npm run db:reset` twice should leave 2 recruiters, 3 clients, 5 openings, 6 candidates and 5 applications. The sample has no recruiter attribution, so the five applications have a null recruiter ID. The partial unique index limits each candidate and opening to one draft or presented application while preserving withdrawn history.
 
-## Test the API
+## Test the API and recruiter workflow
 
-After `npm ci`, run either command from the project root. The development database and app can stay stopped.
+After `npm ci`, run the commands individually from the project root. The development database and app can stay stopped.
 
 | Command | What it checks |
 | --- | --- |
 | `npm test` | Production build, unit tests and HTTP tests for the rules in all eight cases |
 | `npm run test:case8` | Peter Vale's simultaneous presentations, both possible winners, HTTP responses and saved rows |
+| `npm run test:browser` | All eight cases, keyboard controls, narrow layouts and error recovery in headless Chrome. Requires Google Chrome installed locally. |
 
-Each command builds the app, starts two local Next.js processes and creates a disposable PostgreSQL cluster with a randomly generated connection URL. The tests apply the migrations and restore the sample before each HTTP case. They close both processes and remove the temporary database afterward. Test resets never use the development or hosted database URL.
+Each command builds the app, starts two local Next.js processes and creates a disposable PostgreSQL cluster with a randomly generated connection URL. The tests apply the migrations and restore the sample before each HTTP and browser case. They close both processes and remove the temporary database afterward. Test resets never use the development or hosted database URL.
 
 ## HTTP API
 
-The directory UI currently supports search. The following operations are available through the API. Write requests use a JSON object and require a valid `recruiterId` such as `r1` or `r2`.
+Select a recruiter in the header and open a candidate from the search results. Use **Add as draft** to save an eligible application in one click. Present or withdraw from the Applications panel. Each browser tab keeps its recruiter selection in session storage.
+
+Write requests use a JSON object and require a valid `recruiterId` such as `r1` or `r2`.
 
 | Method | Path | Result | Additional JSON fields |
 | --- | --- | --- | --- |
