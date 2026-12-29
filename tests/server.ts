@@ -1,14 +1,12 @@
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
-import { randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { createServer } from "node:net";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import EmbeddedPostgres from "embedded-postgres";
+import type EmbeddedPostgres from "embedded-postgres";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach } from "vitest";
+import { startTestPostgres } from "./postgres";
 
 const host = "127.0.0.1";
 const servers: ChildProcess[] = [];
@@ -50,19 +48,9 @@ async function startServer(databaseUrl: string) {
 
 beforeAll(async () => {
   // Generate a dedicated URL. Never accept a developer's or deployment's database for resets.
-  const port = await freePort();
-  const password = randomUUID();
-  const testDatabaseUrl = `postgresql://postgres:${password}@${host}:${port}/candidate_desk_test`;
-  postgres = new EmbeddedPostgres({
-    databaseDir: await mkdtemp(join(tmpdir(), "candidate-desk-")),
-    persistent: false, port, password, user: "postgres",
-    authMethod: "scram-sha-256",
-    postgresFlags: ["-h", host],
-    autoRehydrateSymlinks: true,
-    onLog: () => {},
-  });
-  await postgres.initialise();
-  await postgres.start();
+  const cluster = await startTestPostgres(await freePort());
+  postgres = cluster.postgres;
+  const testDatabaseUrl = cluster.url;
   await postgres.createDatabase("candidate_desk_test");
   db = new pg.Client({ connectionString: testDatabaseUrl });
   await db.connect();
@@ -85,8 +73,11 @@ afterAll(async () => {
       await exit;
     }
   }
-  await db?.end();
-  await postgres?.stop();
+  try {
+    await db?.end();
+  } finally {
+    await postgres?.stop();
+  }
 }, 20000);
 
 export async function request(path: string, body?: unknown, instance = 0, method = "POST") {
