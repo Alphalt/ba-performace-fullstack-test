@@ -6,30 +6,42 @@ import EmbeddedPostgres from "embedded-postgres";
 
 // The library also calls stop() from an exit hook. After a failed start its
 // child has already exited, so waiting for a second exit event would hang.
-class TestPostgres extends EmbeddedPostgres {
+export class TestPostgres extends EmbeddedPostgres {
   private failed = false;
+  private recent: string[] = [];
+
+  record(message: unknown) {
+    const text = message instanceof Error ? message.message : String(message ?? "");
+    const safe = text
+      .replaceAll(this.options.password, "[redacted]")
+      .replace(/postgres(?:ql)?:\/\/\S+/gi, "[redacted URL]")
+      .replace(/\b(?:pgpassword|password)\s*[:=].*/gi, "password=[redacted]");
+    this.recent = [...this.recent, ...safe.split(/\r?\n/).filter(Boolean)]
+      .slice(-12).map(line => line.slice(-512));
+  }
+
+  failure(stage: string, cause: unknown) {
+    this.record(cause);
+    const detail = this.recent.join("\n") || "No diagnostic output.";
+    // A raw cause can contain the connection URL and is printed separately by Vitest.
+    return new Error(`Test PostgreSQL ${stage} failed on port ${this.options.port}.\n${detail}`);
+  }
 
   async launch() {
     let stage = "initialization";
-    let output = "";
-    this.options.onLog = message => {
-      output = (output + message).slice(-4096);
-    };
+    this.options.onLog = message => this.record(message);
+    this.options.onError = error => this.record(error);
     try {
       await this.initialise();
       stage = "startup";
-      output = "";
+      this.recent = [];
       await this.start();
     } catch (cause) {
       this.failed = true;
-      const detail = output.trim() || (cause instanceof Error ? cause.message : "No diagnostic output.");
-      const message = `Test PostgreSQL ${stage} failed on port ${this.options.port}.\n${detail}`;
       await rm(this.options.databaseDir, { recursive: true, force: true }).catch(error => {
-        console.error("Failed to remove the temporary PostgreSQL directory", error);
+        this.record(error);
       });
-      throw new Error(message, { cause });
-    } finally {
-      this.options.onLog = () => {};
+      throw this.failure(stage, cause);
     }
   }
 

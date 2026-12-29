@@ -3,15 +3,14 @@ import { once } from "node:events";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { setTimeout as sleep } from "node:timers/promises";
-import type EmbeddedPostgres from "embedded-postgres";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach } from "vitest";
-import { startTestPostgres } from "./postgres";
+import { startTestPostgres, type TestPostgres } from "./postgres";
 
 const host = "127.0.0.1";
 const servers: ChildProcess[] = [];
 export const origins: string[] = [];
-let postgres: EmbeddedPostgres;
+let postgres: TestPostgres;
 export let db: pg.Client;
 
 async function freePort() {
@@ -51,12 +50,26 @@ beforeAll(async () => {
   const cluster = await startTestPostgres(await freePort());
   postgres = cluster.postgres;
   const testDatabaseUrl = cluster.url;
-  await postgres.createDatabase("candidate_desk_test");
-  db = new pg.Client({ connectionString: testDatabaseUrl });
-  await db.connect();
-  execFileSync(process.execPath, ["scripts/database.mts", "migrate"], {
-    env: { ...process.env, DATABASE_URL: testDatabaseUrl },
-  });
+  let stage = "database creation";
+  try {
+    const admin = postgres.getPgClient("postgres", host);
+    try {
+      await admin.connect();
+      await admin.query("CREATE DATABASE candidate_desk_test");
+    } finally {
+      await admin.end();
+    }
+    stage = "connection";
+    db = new pg.Client({ connectionString: testDatabaseUrl });
+    await db.connect();
+    stage = "migration";
+    execFileSync(process.execPath, ["scripts/database.mts", "migrate"], {
+      env: { ...process.env, DATABASE_URL: testDatabaseUrl },
+      stdio: "pipe",
+    });
+  } catch (error) {
+    throw postgres.failure(stage, error);
+  }
   await startServer(testDatabaseUrl);
   await startServer(testDatabaseUrl);
 }, 60000);

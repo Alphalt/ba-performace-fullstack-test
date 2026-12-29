@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CandidateProfile } from "@/domain/eligibility";
 import { Avatar } from "./avatar";
 import { useProfile } from "./use-profile";
@@ -8,14 +8,36 @@ import { useProfile } from "./use-profile";
 type Job = CandidateProfile["openings"][number];
 type Application = CandidateProfile["applications"][number];
 
+const eligibilityLabels = {
+  AVAILABLE: "Available",
+  RESERVED: "Reserved",
+  ACTIVE_APPLICATION: "Already applied",
+  CLOSED: "Closed",
+  SUMMARY_REQUIRED: "Summary required",
+  INVALID_STATUS: "Unavailable",
+};
+
 function JobInfo({ job, application }: { job: Job; application?: Application }) {
-  const status = application?.status ?? job.status;
+  const eligibility = job.add.allowed ? "AVAILABLE" : job.add.code;
   return (
     <div className="job-info">
-      <h3 id={application ? `title-${application.id}` : job.id}>{job.title}</h3>
+      <div className="job-heading">
+        <h3 id={application ? `title-${application.id}` : job.id}>{job.title}</h3>
+        {!application && (
+          <span className="badge eligibility" data-eligibility={eligibility}>
+            {eligibilityLabels[eligibility]}
+          </span>
+        )}
+      </div>
       <div className="job-meta">
         {job.clientName}
-        <span className={`badge ${status}`}>{status[0].toUpperCase() + status.slice(1)}</span>
+        {application ? (
+          <span className={`badge ${application.status}`}>
+            {application.status[0].toUpperCase() + application.status.slice(1)}
+          </span>
+        ) : (
+          <span className="job-status">{job.status === "open" ? "Open position" : "Closed position"}</span>
+        )}
       </div>
     </div>
   );
@@ -27,17 +49,32 @@ function OpeningRow({ job, disabled, add }: {
   add: () => void;
 }) {
   const { activeApplicationId, add: decision } = job;
+  const row = useRef<HTMLElement>(null);
+  const viewLink = useRef<HTMLAnchorElement>(null);
+
+  useLayoutEffect(() => {
+    if (activeApplicationId && document.activeElement === row.current) {
+      viewLink.current?.focus();
+    }
+  }, [activeApplicationId]);
+
   return (
-    <article className="opening" aria-label={job.title} id={`opening-${job.id}`} tabIndex={-1}>
+    <article className="opening" ref={row} aria-label={job.title} id={`opening-${job.id}`} tabIndex={-1}>
       <JobInfo job={job} />
       {decision.allowed ? (
-        <button disabled={disabled} onClick={add} aria-describedby={job.id}>
+        <button disabled={disabled} aria-describedby={job.id} onClick={event => {
+          // Keep keyboard focus on a stable element while the button is replaced.
+          if (event.detail === 0) row.current?.focus({ preventScroll: true });
+          add();
+        }}>
           <span aria-hidden="true">+ </span>Add as draft
         </button>
       ) : (
         <>
           {activeApplicationId ? (
-            <a href={`#application-${activeApplicationId}`}>View application</a>
+            <a ref={viewLink} href={`#application-${activeApplicationId}`} aria-describedby={job.id}>
+              View application
+            </a>
           ) : decision.code === "RESERVED" && (
             <a href="#applications">View applications</a>
           )}
@@ -198,6 +235,12 @@ export function CandidateView({ id }: { id: string }) {
             </>
           )}
         </div>
+        {profile.reservation && (
+          <p className="reservation">
+            <strong>Reserved for {profile.reservation.clientName}</strong>
+            <span>Withdraw all presented applications with this client to release the reservation.</span>
+          </p>
+        )}
       </section>
 
       <div className="jump-links">

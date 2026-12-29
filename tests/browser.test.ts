@@ -38,11 +38,25 @@ async function verifyOpenings(tab: Page) {
   expect(response.ok()).toBe(true);
   const profile: CandidateProfile = await response.json();
   expect(profile.openings).toHaveLength(5);
+  const details = tab.getByRole("region", { name: "Candidate details" });
+  if (profile.reservation) {
+    expect(await details.innerText()).toContain(`Reserved for ${profile.reservation.clientName}`);
+    expect(await details.innerText()).toContain("Withdraw all presented applications with this client");
+  } else {
+    expect(await details.innerText()).not.toContain("Reserved for");
+  }
   for (const job of profile.openings) {
     const row = opening(job.title, tab);
     const label = await row.innerText();
     expect(label).toContain(job.clientName);
-    expect(label).toContain(job.status === "open" ? "Open" : "Closed");
+    expect(label).toContain(job.status === "open" ? "Open position" : "Closed position");
+    const badge = row.locator(".eligibility");
+    expect(await badge.isVisible()).toBe(true);
+    const eligibility = job.add.allowed ? "Available" : {
+      ACTIVE_APPLICATION: "Already applied", RESERVED: "Reserved", CLOSED: "Closed",
+      INVALID_STATUS: "Unavailable", SUMMARY_REQUIRED: "Summary required",
+    }[job.add.code];
+    expect(await badge.innerText()).toBe(eligibility);
     const addButton = row.getByRole("button", { name: "Add as draft" });
     if (job.add.allowed) {
       expect(await addButton.isVisible()).toBe(true);
@@ -99,16 +113,36 @@ test("Case 1 — search, open Lucia and save a draft with one keyboard activatio
   await button.press("Enter");
   await application(support).getByText("Draft", { exact: true }).waitFor();
   expect(await rows("k1")).toEqual([["o1", "draft", "r2"]]);
-  await expect.poll(() => opening(support).evaluate(row => row === document.activeElement)).toBe(true);
-  await page.keyboard.press("Tab");
-  const view = opening(support).getByRole("link");
-  expect(await view.evaluate(link => link === document.activeElement)).toBe(true);
+  const view = opening(support).getByRole("link", { name: "View application" });
+  await expect.poll(() => view.evaluate(link => link === document.activeElement)).toBe(true);
   await page.reload();
   await application(support).getByText("Draft", { exact: true }).waitFor();
   await expect.poll(() => recruiter().inputValue()).toBe("r2");
   await page.getByRole("link", { name: "Search results" }).click();
   await page.getByText("Clear search").waitFor();
   expect(await search.inputValue()).toBe("Lucia");
+});
+
+test("Space keeps focus on the opening while saving, then on its View application link", async () => {
+  await visit("Lucia Ferro");
+  const gate = Promise.withResolvers<void>();
+  await page.route("**/api/applications", async route => {
+    await gate.promise;
+    await route.continue();
+  }, { times: 1 });
+  const row = opening(engineer);
+  try {
+    await row.getByRole("button", { name: "Add as draft" }).press("Space");
+    await page.getByText("Updating applications…").waitFor();
+    expect(await row.evaluate(node => node === document.activeElement)).toBe(true);
+  } finally {
+    gate.resolve();
+  }
+  const view = row.getByRole("link", { name: "View application" });
+  await view.waitFor();
+  expect(await view.evaluate(link => link === document.activeElement)).toBe(true);
+  await page.keyboard.press("Enter");
+  await expect.poll(() => application(engineer).evaluate(node => node === document.activeElement)).toBe(true);
 });
 
 test("Case 2 — Tomas sees the reservation and can join Office Assistant", async () => {
@@ -127,6 +161,7 @@ test("Case 3 — the last withdrawal immediately enables a different client", as
   await application(support).getByRole("button", { name: "Withdraw" }).press("Enter");
   await application(support).getByText("Withdrawn", { exact: true }).waitFor();
   await expect.poll(() => application(support).evaluate(row => row === document.activeElement)).toBe(true);
+  await verifyOpenings(page);
   await add(sales);
   expect(await rows("k2")).toEqual([["o1", "withdrawn", "r1"], ["o3", "draft", "r1"]]);
 });
@@ -292,7 +327,7 @@ test("An in-flight draft disables repeat submissions and a failed refresh offers
   }, { times: 1 });
   await page.route("**/api/candidates/k1", route => route.abort(), { times: 1 });
   const addButton = opening(support).getByRole("button");
-  await addButton.click();
+  await addButton.press("Enter");
   await page.getByText("Updating applications…").waitFor();
   expect(await addButton.isDisabled()).toBe(true);
   await recruiter().focus();

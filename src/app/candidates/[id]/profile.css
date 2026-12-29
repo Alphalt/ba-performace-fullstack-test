@@ -28,6 +28,18 @@ main:has(.profile) { padding-block: 1.65rem 3rem; }
 .identity .avatar { height: 3.6rem; width: 3.6rem; font-size: 1.15rem; }
 .identity p { font-size: 0.95rem; font-weight: 400; color: var(--muted); }
 .identity .person p { margin-top: 0.25rem; }
+.identity .reservation {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.65rem;
+  background: #fff5df;
+  color: #704306;
+  font-size: 0.875rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 0.55rem;
+}
 .bio { border-left: 1px solid var(--line); padding-left: 1.6rem; }
 .bio p { white-space: pre-wrap; }
 .bio-heading { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
@@ -82,7 +94,9 @@ main:has(.profile) { padding-block: 1.65rem 3rem; }
   gap: 0.4rem 0.8rem;
 }
 .opening .reason { grid-column: 1 / -1; }
-.job-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.2rem; }
+.job-heading, .job-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 0.2rem 0.6rem; }
+.job-meta { margin-top: 0.2rem; }
+.job-status { border-left: 1px solid #bcc9cb; padding-left: 0.6rem; font-size: 0.83rem; }
 .job-meta, .no-applications p { font-size: 0.9rem; color: var(--muted); }
 .badge {
   display: inline-flex;
@@ -95,15 +109,18 @@ main:has(.profile) { padding-block: 1.65rem 3rem; }
   border-radius: 2rem;
   padding: 0.1rem 0.52rem;
 }
-.badge.open::before {
+.eligibility { background: #edeff2; color: #505b68; }
+.eligibility[data-eligibility="RESERVED"] { background: #fff0cb; color: #704306; }
+.eligibility[data-eligibility="AVAILABLE"] { background: #e1f5ec; color: #116148; }
+.eligibility[data-eligibility="AVAILABLE"]::before {
   content: "";
   background: #18815f;
   width: 0.38rem;
   height: 0.38rem;
   border-radius: 50%;
 }
-.badge.closed, .badge.withdrawn { background: #edeff2; color: #505b68; }
-.badge.draft { background: #edf0ff; color: #434f91; }
+.badge.withdrawn { background: #edeff2; color: #505b68; }
+.eligibility[data-eligibility="ACTIVE_APPLICATION"], .badge.draft { background: #edf0ff; color: #434f91; }
 .profile .reason { color: #5e5036; font-size: 0.875rem; }
 .application .reason { margin-top: 0.6rem; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
