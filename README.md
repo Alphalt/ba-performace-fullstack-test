@@ -126,7 +126,7 @@ ORDER BY c.id, a.id;
 
 ## How I used AI
 
-I used ChatGPT to work through the PDF's rules and turn the eight examples into acceptance checks. Codex helped implement the React profiles, API, PostgreSQL transactions and automated tests. I independently reviewed the build, static checks and test results and tried the recruiter workflow with a keyboard.
+I read the PDF's rules and turn the eight examples into acceptance checks and a phases to implement it through Codex models. Codex helped implement the React profiles, API, PostgreSQL transactions and automated tests. I independently reviewed the build, static checks and test results and tried the recruiter workflow with a keyboard.
 
 I changed an early UI decision after seeing a green “Open” badge on an opening where the candidate was reserved for another client. The position was open, but the badge suggested the recruiter could add the candidate. I asked for separate position and eligibility labels driven by the server. The browser tests now compare every opening with its API decision, including after a conflict.
 
