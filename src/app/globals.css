@@ -78,9 +78,9 @@ button:hover { background: #074c41; }
   box-shadow: 0 2px 5px #15282b06;
 }
 .empty { padding: 3rem 1rem; text-align: center; }
-.directory li {
+.directory .columns, .directory .candidate {
   display: grid;
-  grid-template-columns: 1.1fr 1fr 1.9fr;
+  grid-template-columns: 1.1fr 1fr 1.9fr 1.15rem;
   align-items: center;
   gap: 1rem;
   padding: 1.25rem 1.5rem;
@@ -106,8 +106,8 @@ button:hover { background: #074c41; }
   background: #def1eb;
   color: #12604d;
 }
-.candidate:nth-child(3n) .avatar { background: #e2ecfa; color: #385888; }
-.candidate:nth-child(3n + 1) .avatar { background: #ebe7fb; color: #59468c; }
+.avatar.tone-1 { background: #e2ecfa; color: #385888; }
+.avatar.tone-2 { background: #ebe7fb; color: #59468c; }
 .summary, .role { font-size: 0.95rem; color: var(--muted); }
 .missing { font-style: italic; }
 
@@ -117,8 +117,45 @@ button:hover { background: #074c41; }
   input { width: 100%; }
   .directory .columns { display: none; }
   .directory .candidate { display: block; padding: 1rem; }
-  .candidate:nth-child(2) { border-top: 0; }
+  .directory li:nth-child(2) .candidate { border-top: 0; }
   .role, .summary { display: block; margin-left: 3.25rem; }
   .role { margin-top: -0.4rem; }
   .summary { margin-top: 0.5rem; }
+}
+
+.topbar, .recruiter { display: flex; align-items: center; gap: 0.75rem; }
+.topbar { justify-content: space-between; min-height: 4.5rem; }
+.recruiter { font-size: 0.9rem; font-weight: 500; color: var(--muted); }
+.recruiter select {
+  cursor: pointer;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #c4d1d1;
+  border-radius: 0.6rem;
+  font: inherit;
+  font-weight: 600;
+  background: white;
+  color: var(--ink);
+}
+select:focus-visible, textarea:focus-visible, [tabindex="-1"]:focus-visible {
+  outline: 3px solid #167969;
+  outline-offset: 3px;
+}
+button:disabled, button:disabled:hover { opacity: 0.6; cursor: wait; }
+button.secondary { background: white; color: var(--green); border: 1px solid #aec8c2; }
+button.secondary:hover { background: #edf8f5; }
+.directory .candidate { color: var(--ink); text-decoration: none; position: relative; }
+.candidate:hover, .candidate:focus-visible { background: #f1faf7; }
+.candidate:focus-visible { outline-offset: -3px; }
+.candidate:hover .person, .candidate:focus-visible .person { color: var(--green); text-decoration: underline; }
+.chevron { color: var(--green); }
+
+@media (max-width: 48rem) {
+  .chevron { position: absolute; right: 1rem; top: 1.75rem; }
+  .person { padding-right: 1rem; }
+}
+@media (max-width: 32rem) {
+  .brand { font-size: 1rem; gap: 0.5rem; }
+  .brand svg { width: 28px; height: 28px; }
+  .recruiter { flex-direction: column; align-items: flex-start; font-size: 0.8rem; gap: 0; }
+  .recruiter select { font-size: 1rem; padding: 0.2rem 0.4rem; }
 }

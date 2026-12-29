@@ -1,3 +1,5 @@
+import Form from "next/form";
+import { Avatar } from "@/components/avatar";
 import Link from "next/link";
 import { listCandidates } from "@/db/candidates";
 
@@ -17,7 +19,7 @@ export default async function CandidatesPage({ searchParams }: PageProps) {
     <>
       <div className="toolbar">
         <h1>Candidates <span className="count">{candidates.length}</span></h1>
-        <form action="/" role="search" key={search}>
+        <Form action="/" role="search" key={search}>
           <label className="search-field">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
               stroke="currentColor" strokeWidth="2" aria-hidden="true">
@@ -28,7 +30,7 @@ export default async function CandidatesPage({ searchParams }: PageProps) {
               placeholder="Search by name or role" defaultValue={search} />
           </label>
           <button type="submit">Search</button>
-        </form>
+        </Form>
       </div>
       {search && (
         <p className="filter">
@@ -42,18 +44,23 @@ export default async function CandidatesPage({ searchParams }: PageProps) {
           <li className="columns" aria-hidden="true">
             <span>Name</span><span>Role</span><span>Summary</span>
           </li>
-          {candidates.map(({ id, name, role, summary }) => (
-            <li key={id} className="candidate">
-              <div className="person">
-                <span className="avatar" aria-hidden="true">
-                  {name.split(" ").map((part) => part[0]).slice(0, 2).join("")}
+          {candidates.map(candidate => (
+            <li key={candidate.id}>
+              <Link className="candidate" aria-label={candidate.name}
+                href={{ pathname: `/candidates/${candidate.id}`, query: search ? { q: search } : {} }}>
+                <span className="person">
+                  <Avatar candidate={candidate} />
+                  {candidate.name}
                 </span>
-                {name}
-              </div>
-              <span className="role">{role}</span>
-              <span className="summary">
-                {summary || <span className="missing">No summary yet</span>}
-              </span>
+                <span className="role">{candidate.role}</span>
+                <span className="summary">
+                  {candidate.summary || <span className="missing">No summary yet</span>}
+                </span>
+                <svg className="chevron" width="18" height="18" viewBox="0 0 20 20"
+                  fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                  <path d="m7 4 6 6-6 6" />
+                </svg>
+              </Link>
             </li>
           ))}
         </ul>
