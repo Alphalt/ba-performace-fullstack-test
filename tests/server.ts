@@ -1,27 +1,16 @@
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
-import { createServer } from "node:net";
 import { setTimeout as sleep } from "node:timers/promises";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach } from "vitest";
-import { startTestPostgres, type TestPostgres } from "./postgres";
+import { freePort, startTestPostgres, type TestPostgres } from "./postgres";
 
 const host = "127.0.0.1";
 const servers: ChildProcess[] = [];
 export const origins: string[] = [];
 let postgres: TestPostgres;
 export let db: pg.Client;
-
-async function freePort() {
-  const socket = createServer().listen(0, host);
-  await once(socket, "listening");
-  const address = socket.address();
-  socket.close();
-  await once(socket, "close");
-  if (!address || typeof address === "string") throw new Error("No local port available");
-  return address.port;
-}
 
 async function startServer(databaseUrl: string) {
   const port = await freePort();
@@ -75,7 +64,9 @@ beforeAll(async () => {
 }, 60000);
 
 beforeEach(async () => {
-  await db.query(await readFile("scripts/sample-data.sql", "utf8"));
+  const sample = await readFile("scripts/sample-data.sql", "utf8");
+  await db.query(`TRUNCATE applications, candidates, openings, clients, recruiters RESTART IDENTITY;
+    ${sample}`);
 });
 
 afterAll(async () => {

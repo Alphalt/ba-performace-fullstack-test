@@ -1,5 +1,3 @@
-TRUNCATE applications, candidates, openings, clients, recruiters RESTART IDENTITY;
-
 INSERT INTO recruiters (id, name) VALUES
   ('r1', 'Dana'),
   ('r2', 'Omar');

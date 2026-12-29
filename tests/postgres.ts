@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import EmbeddedPostgres from "embedded-postgres";
@@ -48,6 +50,16 @@ export class TestPostgres extends EmbeddedPostgres {
   override async stop() {
     if (!this.failed) await super.stop();
   }
+}
+
+export async function freePort() {
+  const socket = createServer().listen(0, "127.0.0.1");
+  await once(socket, "listening");
+  const address = socket.address();
+  socket.close();
+  await once(socket, "close");
+  if (!address || typeof address === "string") throw new Error("No local port available");
+  return address.port;
 }
 
 export async function startTestPostgres(port: number) {

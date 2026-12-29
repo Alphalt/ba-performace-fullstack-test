@@ -1,10 +1,12 @@
 # Candidate Desk
 
-A searchable directory of six fictional candidates. The Next.js App Router renders the list from PostgreSQL on each request. Search matches a literal, case-insensitive substring of the name or role.
+Recruiters can search six fictional candidates by name or role, open a profile and save a draft in **one click**. Each opening shows its status separately from the candidate's eligibility. A blocked action includes a reason and a next step. Choose Dana or Omar in the header. Each tab keeps its own selection.
+
+**Public demo** — Pending deployment. [Run locally](#run-locally) without a hosting account.
 
 ## Run locally
 
-Use Node.js 24 and npm as a regular user. The development dependency `embedded-postgres` runs a local PostgreSQL 17 server. It requires a supported OS and CPU, including Apple silicon macOS, x64 Linux or x64 Windows.
+Use Node.js 24 with npm as a regular user. The project includes PostgreSQL 17 through `embedded-postgres`. Use a supported platform such as macOS on Apple silicon or Linux x64. Google Chrome is needed only for the browser tests. Start with ports 55432 and 3000 free and no exported `DATABASE_URL` overriding the local example.
 
 In a fresh checkout, run these commands from the repository root.
 
@@ -14,46 +16,70 @@ cp .env.example .env.local
 npm run db:local
 ```
 
-Leave that terminal running. Once it prints “Local database ready”, open a second terminal in the same directory.
+When the first terminal prints “Local database ready”, leave it running. In a second terminal at the project root, load the sample data and start the app.
 
 ```sh
 npm run db:reset
 npm run dev
 ```
 
-Open [Candidate Desk](http://127.0.0.1:3000). Search for `Peter` to find Peter Vale or `support` to find five candidates. Clear the search to see all six.
+Open [Candidate Desk](http://127.0.0.1:3000), search for Lucia Ferro, open her profile and select **Add as draft** beside Customer Support Agent. Reload to check that the draft persists.
 
-Stop each process with Ctrl+C. On subsequent runs, start `npm run db:local` and `npm run dev` in separate terminals. The database persists in the ignored `.postgres/` directory. Run `npm run db:migrate` when new migrations are added.
+Stop each process with Ctrl+C. On later runs use `npm run db:local` and `npm run dev` in separate terminals. PostgreSQL stores the data in the ignored `.postgres/` directory. The credentials in `.env.example` are for local use only.
 
-## Database commands
+- **Reset** with `npm run db:reset` to restore the original sample before trying each case. This **replaces all application data** and restarts application IDs. It applies pending migrations and loads the sample in one transaction. It accepts only `candidate_desk_dev` on `127.0.0.1` without URL options.
+- **Upgrade** with `npm run db:migrate` to apply pending SQL files in filename order while keeping the data. Applied filenames are tracked in `schema_migrations`.
+- **Bring your own PostgreSQL** by creating an empty local `candidate_desk_dev` database, setting `DATABASE_URL` in `.env.local` and skipping `db:local`.
 
-- `npm run db:local` starts PostgreSQL on 127.0.0.1 port 55432 and creates the development database if needed. The example credentials are for local use only.
-- `npm run db:migrate` applies pending SQL files in filename order to `DATABASE_URL`. Each applied filename is recorded in `schema_migrations`.
-- `npm run db:reset` **replaces all application data** in the local development database. It applies pending migrations, resets the identity sequence and loads the sample in one transaction. It accepts only `candidate_desk_dev` on 127.0.0.1 without connection URL options.
+## Verification
 
-To use a separate PostgreSQL installation, create an empty local database named `candidate_desk_dev`, set `DATABASE_URL` in `.env.local` accordingly and skip `db:local`. An exported `DATABASE_URL` takes precedence. Keep database credentials server-side.
+After `npm ci`, run **`npm run test:all`** for the complete suite including Chrome. No running app or database is required. Run commands separately because they share the production build directory.
 
-## Check the setup
-
-Run `npm run lint`, `npm run typecheck` and `npm run build`. To check the production build locally, stop the development server and run `npm start -- --hostname 127.0.0.1` while PostgreSQL is running.
-
-Running `npm run db:reset` twice should leave 2 recruiters, 3 clients, 5 openings, 6 candidates and 5 applications. The sample has no recruiter attribution, so the five applications have a null recruiter ID. The partial unique index limits each candidate and opening to one draft or presented application while preserving withdrawn history.
-
-## Test the API and recruiter workflow
-
-After `npm ci`, run the commands individually from the project root. The development database and app can stay stopped.
-
-| Command | What it checks |
+| Command | Scope |
 | --- | --- |
-| `npm test` | Production build, unit tests and HTTP tests for the rules in all eight cases |
-| `npm run test:case8` | Peter Vale's simultaneous presentations, both possible winners, HTTP responses and saved rows |
-| `npm run test:browser` | All eight cases, keyboard controls, narrow layouts and error recovery in headless Chrome. Requires Google Chrome installed locally. |
+| `npm test` | Unit, database setup and HTTP integration tests |
+| `npm run test:case8` | Three overlapping pairs of HTTP requests, with both responses and stored rows printed |
+| `npm run test:browser` | Playwright in headless Google Chrome, including keyboard navigation, narrow layouts, stale profiles and recovery |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | Strict TypeScript |
+| `npm run build` | Next.js production build |
 
-Each command builds the app, starts two local Next.js processes and creates a disposable PostgreSQL cluster with a randomly generated connection URL. The tests apply the migrations and restore the sample before each HTTP and browser case. They close both processes and remove the temporary database afterward. Test resets never use the development or hosted database URL.
+Each test command builds the app. The HTTP and browser suites each start two Next.js processes and a disposable PostgreSQL cluster with its own generated connection URL. They restore the original sample before each case and stop the servers and database afterward. The development and demo databases stay separate.
+
+Verified locally on Apple silicon with Node.js 24.21.0, npm 11.19.0 and PostgreSQL 17.12. The clean install, migrations, two consecutive resets, lint, type checking and production build passed. Both resets matched the original sample across all five tables. All 42 tests passed (27 unit and integration tests plus 15 browser tests). The dedicated Case 8 command reran three of those tests successfully.
+
+To check persistence, save a draft, stop the development server and leave PostgreSQL running. Run `npm run build` followed by `npm start -- --hostname 127.0.0.1`. In the local check, Lucia's draft kept its ID and status across two production server starts.
+
+### Acceptance cases
+
+| Case | What to check from a fresh sample |
+| --- | --- |
+| 1 · Lucia | One click on Customer Support Agent creates a draft. |
+| 2 · Tomas | Sales Representative explains the Example Dental reservation and how to release it. Office Assistant accepts a draft for the same client. |
+| 3 · Tomas | Withdraw Customer Support Agent. Sales Representative becomes available immediately. |
+| 4 · Naledi | Support Engineer accepts a draft. **Edit summary** focuses the editor. Save a nonblank summary to enable presentation. |
+| 5 · Ivan | Sales Representative shows the existing draft. A duplicate API request returns 409. |
+| 6 · Carla | Adding Support Engineer creates a new draft alongside the withdrawn application. |
+| 7 · Bookkeeper | The closed opening stays visible, explains the restriction and rejects direct additions. |
+| 8 · Peter | Dana and Omar present different drafts at once. One succeeds, the other sees a reservation conflict and keeps the draft. |
+
+## Design and assumptions
+
+A single Next.js App Router project keeps the React UI and Node.js API together. [Route handlers](src/app/api) validate input. The [application service](src/services/applications.ts) owns transactions. [PostgreSQL queries](src/db) supply state to [pure eligibility functions](src/domain/eligibility.ts). The UI uses those decisions to explain each action. Every write checks the rules again and the profile refreshes after success or conflict.
+
+- A draft can exist without a summary or alongside drafts for other clients. Presenting updates the same application. Each presented application reserves the candidate for its client until withdrawn. Only the final withdrawal releases the reservation, even if an opening has closed.
+- Summaries are trimmed. Clearing a summary blocks future presentations and leaves existing ones in place. The selected recruiter records the most recent status change. Original sample rows have no recruiter attribution.
+- The selector provides attribution only. Anyone with access to the demo can change the fictional data. Concurrent summary edits use the last committed value.
+
+### Why Peter's two drafts share a lock
+
+Every write checks out one `pg` connection and starts a short `READ COMMITTED` transaction. `withCandidate` locks the candidate row with `SELECT ... FOR UPDATE`. Dana and Omar target different applications, but both must lock Peter. This works across server instances because PostgreSQL owns the lock.
+
+After acquiring it, each status change reads the profile in a **new statement**. The second writer sees the first committed presentation, rolls back and returns HTTP 409 with the reserving client's name. The losing draft stays intact. The [partial unique index](migrations/001_initial.sql) separately prevents two active applications for one candidate and opening while allowing withdrawn history. By itself it would allow both of Peter's different openings.
+
+Writes for the same candidate can wait, so the transaction contains only database work and rule checks. Other candidates can proceed independently. The [race test](tests/api.test.ts) holds Peter's row until two separate HTTP requests are waiting in PostgreSQL, then releases it and checks both saved rows. It tests simultaneous submission and each possible lock order.
 
 ## HTTP API
-
-Select a recruiter in the header and open a candidate from the search results. Use **Add as draft** to save an eligible application in one click. Present or withdraw from the Applications panel. Each browser tab keeps its recruiter selection in session storage.
 
 Write requests use a JSON object and require a valid `recruiterId` such as `r1` or `r2`.
 
@@ -69,12 +95,41 @@ Write requests use a JSON object and require a valid `recruiterId` such as `r1` 
 
 The profile includes an `add` decision per opening and `present` and `withdraw` decisions per application. Blocked decisions carry a reason code, message and next step. Writes evaluate the same rules against current data. Invalid input returns 400, missing resources return 404, conflicts return 409 and a missing summary at presentation returns 422.
 
-An application's recruiter ID records the most recent recruiter to change its status. Sample rows start with no attribution. Summaries are trimmed. Clearing a summary blocks future presentations and preserves existing ones. Withdrawals remain available after an opening closes.
+## Vercel and Neon setup
 
-## Concurrent writes
+This is an administrative checklist for a future deployment. It requires access to the Git repository, Vercel project and Neon database. Only the local rehearsal has been verified.
 
-Every write uses a single pooled connection and a short `READ COMMITTED` transaction. In [the application service](src/services/applications.ts), `withCandidate` locks the candidate with `SELECT ... FOR UPDATE`. Both of Peter's drafts belong to the same candidate, so requests on different servers contend for the same PostgreSQL row. Other candidates can proceed independently.
+1. Choose a dedicated, empty demo database in Neon. Keep preview, local and test data separate. Confirm the project, branch and database before running any administrative command.
+2. From a trusted checkout with dependencies installed, supply the **direct** database URL as `DEMO_DATABASE_URL` through a temporary secret environment variable. Run `npm run db:seed` once, then remove the variable. It applies migrations, locks all five tables, checks that each is empty and inserts the [original sample](scripts/sample-data.sql) in one transaction. It refuses existing rows and never falls back to `DATABASE_URL`. To restore a used demo, seed a fresh empty database and switch the demo connection after verification. Keep the previous database until the switch is verified.
+3. Verify the data with read-only queries. Expect two recruiters, three clients, five openings, six candidates and five applications. Peter should have two drafts, Tomas one presentation, Ivan one draft, Carla one withdrawal and Naledi an empty summary.
 
-After acquiring the lock, application changes load [a fresh snapshot](src/db/applications.ts) and evaluate [the profile decisions](src/domain/eligibility.ts). The first presentation commits. The next transaction sees the reservation and returns 409 with the winning client's name. The other draft stays saved. A reservation lasts until the last presentation for that client is withdrawn. The partial unique index separately guards against duplicate active applications for one opening.
+```sql
+SELECT (SELECT count(*) FROM recruiters) AS recruiters,
+       (SELECT count(*) FROM clients) AS clients,
+       (SELECT count(*) FROM openings) AS openings,
+       (SELECT count(*) FROM candidates) AS candidates,
+       (SELECT count(*) FROM applications) AS applications;
 
-[The concurrency test](tests/api.test.ts) holds Peter's row briefly while the two requests reach separate servers. It verifies that two PostgreSQL sessions are waiting before releasing the row. One run launches both requests together. Two further runs control which request reaches the lock first while keeping both in flight. Each run compares the responses with both stored applications.
+SELECT c.name, c.summary = '' AS missing_summary, o.title, a.status
+FROM candidates c
+LEFT JOIN applications a ON a.candidate_id = c.id
+LEFT JOIN openings o ON o.id = a.opening_id
+ORDER BY c.id, a.id;
+```
+
+4. Import the repository root with the [Next.js preset on Vercel](https://vercel.com/docs/frameworks/full-stack/nextjs), Node.js 24 and `npm run build`. Check the actual integration variable names. Set the server-only production `DATABASE_URL` to the [Neon pooled URL](https://neon.com/docs/connect/connection-pooling). Keep the administrative URL out of the app. Never use a `NEXT_PUBLIC_` prefix. Builds and requests do not migrate or reset data.
+5. After approval, deploy with those settings. [Environment changes](https://vercel.com/docs/environment-variables) require a new deployment. In a signed-out private window, check the list, a direct profile URL, a draft and persistence on reload. Restore the sample using the fresh database procedure above, repeat the read-only checks and add the verified public link here.
+
+## How I used AI
+
+I used ChatGPT to work through the PDF's rules and turn the eight examples into acceptance checks. Codex helped implement the React profiles, API, PostgreSQL transactions and automated tests. I independently reviewed the build, static checks and test results and tried the recruiter workflow with a keyboard.
+
+I changed an early UI decision after seeing a green “Open” badge on an opening where the candidate was reserved for another client. The position was open, but the badge suggested the recruiter could add the candidate. I asked for separate position and eligibility labels driven by the server. The browser tests now compare every opening with its API decision, including after a conflict.
+
+## Another way
+
+Start with a job opening and show a shortlist of eligible candidates. Group everyone else by the reason they are blocked, with links to the existing application or the missing summary. This would help a recruiter filling one urgent vacancy across a large pool. A recruiter who has just read a strong profile would lose the ability to compare several openings for that person at a glance. I would compare time to first valid draft, successful additions per session and how often recruiters leave the list to resolve a restriction.
+
+## With more time
+
+I would test the workflow with recruiters using a much larger directory, measure search and profile latency, and add pagination where it helps. I would also flag conflicting summary edits before overwriting a colleague's work and run keyboard and screen reader checks across more browsers.

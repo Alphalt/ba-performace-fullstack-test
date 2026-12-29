@@ -14,7 +14,9 @@
     "db:local": "node scripts/local-postgres.mts",
     "db:migrate": "node --env-file-if-exists=.env.local scripts/database.mts migrate",
     "db:reset": "node --env-file-if-exists=.env.local scripts/database.mts reset",
+    "db:seed": "node scripts/database.mts seed",
     "test": "next build && vitest run --exclude tests/browser.test.ts",
+    "test:all": "next build && vitest run --testTimeout=20000",
     "test:case8": "npm test -- -t \"Case 8\" --reporter=verbose --silent=false --hideSkippedTests",
     "test:browser": "next build && vitest run tests/browser.test.ts --reporter=verbose --testTimeout=20000"
   },

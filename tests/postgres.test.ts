@@ -1,7 +1,43 @@
+import { spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:net";
 import { expect, test } from "vitest";
-import { startTestPostgres, TestPostgres } from "./postgres";
+import { freePort, startTestPostgres, TestPostgres } from "./postgres";
+
+test("Demo setup requires an explicit target and reset refuses nonlocal URLs", () => {
+  const env: NodeJS.ProcessEnv = { NODE_ENV: "test", DATABASE_URL: "postgresql://example.invalid/candidate_desk_dev" };
+  const seed = spawnSync(process.execPath, ["scripts/database.mts", "seed"], { env, encoding: "utf8" });
+  expect(seed.status).toBe(1);
+  expect(seed.stderr).toContain("Set DEMO_DATABASE_URL");
+  const reset = spawnSync(process.execPath, ["scripts/database.mts", "reset"], { env, encoding: "utf8" });
+  expect(reset.status).toBe(1);
+  expect(reset.stderr).toContain("Reset is restricted");
+});
+
+test("Demo setup migrates an empty database and refuses to replace existing data", async () => {
+  const { postgres, url } = await startTestPostgres(await freePort());
+  const db = postgres.getPgClient("postgres", "127.0.0.1");
+  const seed = () => spawnSync(process.execPath, ["scripts/database.mts", "seed"], {
+    env: { NODE_ENV: "test", DEMO_DATABASE_URL: new URL("/postgres", url).href }, encoding: "utf8",
+  });
+  try {
+    await db.connect();
+    expect(seed().status).toBe(0);
+    expect((await db.query("SELECT id FROM candidates")).rowCount).toBe(6);
+    expect((await db.query("SELECT id FROM applications WHERE candidate_id = 'k6' AND status = 'draft'")).rowCount).toBe(2);
+    await db.query("UPDATE candidates SET summary = 'Keep this edit' WHERE id = 'k3'");
+    const retry = seed();
+    expect(retry.status).toBe(1);
+    expect(retry.stderr).toContain("requires empty application tables");
+    expect((await db.query("SELECT summary FROM candidates WHERE id = 'k3'")).rows[0].summary).toBe("Keep this edit");
+  } finally {
+    try {
+      await db.end();
+    } finally {
+      await postgres.stop();
+    }
+  }
+}, 15000);
 
 test("PostgreSQL reports the failed startup stage, port and server log on an occupied port", async () => {
   const blocker = createServer().listen(0, "127.0.0.1");
