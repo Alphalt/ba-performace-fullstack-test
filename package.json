@@ -1,0 +1,32 @@
+{
+  "name": "candidate-desk",
+  "version": "0.1.0",
+  "private": true,
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "dev": "next dev --hostname 127.0.0.1",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint src scripts",
+    "typecheck": "tsc --noEmit",
+    "db:local": "node scripts/local-postgres.mts",
+    "db:migrate": "node --env-file-if-exists=.env.local scripts/database.mts migrate",
+    "db:reset": "node --env-file-if-exists=.env.local scripts/database.mts reset"
+  },
+  "dependencies": {
+    "next": "16.5.3",
+    "pg": "^8.16.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "@types/pg": "^8",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "embedded-postgres": "17.12.0-beta.19",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "16.5.3",
+    "typescript": "~5.9.3"
+  }
+}
