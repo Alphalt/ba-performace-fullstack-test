@@ -1,11 +1,6 @@
+import type { PoolClient } from "pg";
+import type { Candidate } from "@/domain/eligibility";
 import { getPool } from "./pool";
-
-type Candidate = {
-  id: string;
-  name: string;
-  role: string;
-  summary: string;
-};
 
 export async function listCandidates(search: string) {
   const result = await getPool().query<Candidate>(
@@ -18,4 +13,24 @@ export async function listCandidates(search: string) {
   );
 
   return result.rows;
+}
+
+export async function updateSummary(db: PoolClient, candidateId: string, summary: string) {
+  const result = await db.query<Candidate>(
+    "UPDATE candidates SET summary = $2 WHERE id = $1 RETURNING id, name, role, summary",
+    [candidateId, summary],
+  );
+  return result.rows[0];
+}
+
+export async function listRecruiters() {
+  const result = await getPool().query<{ id: string; name: string }>(
+    "SELECT id, name FROM recruiters ORDER BY name, id",
+  );
+  return result.rows;
+}
+
+export async function recruiterExists(db: PoolClient, recruiterId: string) {
+  const result = await db.query("SELECT 1 FROM recruiters WHERE id = $1", [recruiterId]);
+  return result.rowCount === 1;
 }

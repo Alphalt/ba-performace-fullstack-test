@@ -30,3 +30,23 @@ export async function updateApplication(
   );
   return result.rows[0];
 }
+
+export async function insertDraft(
+  db: PoolClient, candidateId: string, openingId: string, recruiterId: string,
+) {
+  const result = await db.query<Application>(
+    `INSERT INTO applications (candidate_id, opening_id, status, recruiter_id)
+     VALUES ($1, $2, 'draft', $3)
+     RETURNING id, candidate_id AS "candidateId", opening_id AS "openingId",
+               status, recruiter_id AS "recruiterId"`,
+    [candidateId, openingId, recruiterId],
+  );
+  return result.rows[0];
+}
+
+export async function candidateForApplication(db: PoolClient, applicationId: number) {
+  const result = await db.query<{ candidate_id: string }>(
+    "SELECT candidate_id FROM applications WHERE id = $1", [applicationId],
+  );
+  return result.rows[0]?.candidate_id;
+}
