@@ -1,5 +1,6 @@
 import { chromium, type Browser, type Page } from "playwright-core";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "vitest";
+import type { CandidateProfile } from "../src/domain/eligibility";
 import { db, origins } from "./server";
 
 let browser: Browser;
@@ -32,12 +33,40 @@ const opening = (name: string, tab = page) => tab.getByRole("region", { name: /^
 const application = (name: string, tab = page) => tab.getByRole("region", { name: /^Applications/ })
   .getByRole("article", { name, exact: true });
 
+async function verifyOpenings(tab: Page) {
+  const response = await tab.request.get(`/api${new URL(tab.url()).pathname}`);
+  expect(response.ok()).toBe(true);
+  const profile: CandidateProfile = await response.json();
+  expect(profile.openings).toHaveLength(5);
+  for (const job of profile.openings) {
+    const row = opening(job.title, tab);
+    const label = await row.innerText();
+    expect(label).toContain(job.clientName);
+    expect(label).toContain(job.status === "open" ? "Open" : "Closed");
+    const addButton = row.getByRole("button", { name: "Add as draft" });
+    if (job.add.allowed) {
+      expect(await addButton.isVisible()).toBe(true);
+      expect(await addButton.isEnabled()).toBe(true);
+    } else {
+      expect(await addButton.count()).toBe(0);
+      expect(label).toContain(job.add.message);
+      if (job.add.code !== "ACTIVE_APPLICATION") expect(label).toContain(job.add.nextStep);
+      if (job.activeApplicationId) {
+        const link = row.getByRole("link", { name: "View application", exact: true });
+        expect(await link.isVisible()).toBe(true);
+        expect(await link.getAttribute("href")).toBe(`#application-${job.activeApplicationId}`);
+      }
+    }
+  }
+}
+
 async function visit(name: string) {
   await page.goto("/");
   await page.getByRole("link", { name, exact: true }).click();
   await page.getByRole("heading", { name, exact: true }).waitFor();
   await expect.poll(() => recruiter().inputValue()).toBe("r1");
   expect(await page.getByRole("region", { name: /^Openings/ }).getByRole("article").count()).toBe(5);
+  await verifyOpenings(page);
 }
 
 async function add(name: string) {
@@ -70,6 +99,10 @@ test("Case 1 — search, open Lucia and save a draft with one keyboard activatio
   await button.press("Enter");
   await application(support).getByText("Draft", { exact: true }).waitFor();
   expect(await rows("k1")).toEqual([["o1", "draft", "r2"]]);
+  await expect.poll(() => opening(support).evaluate(row => row === document.activeElement)).toBe(true);
+  await page.keyboard.press("Tab");
+  const view = opening(support).getByRole("link");
+  expect(await view.evaluate(link => link === document.activeElement)).toBe(true);
   await page.reload();
   await application(support).getByText("Draft", { exact: true }).waitFor();
   await expect.poll(() => recruiter().inputValue()).toBe("r2");
@@ -91,8 +124,9 @@ test("Case 2 — Tomas sees the reservation and can join Office Assistant", asyn
 
 test("Case 3 — the last withdrawal immediately enables a different client", async () => {
   await visit("Tomas Quill");
-  await application(support).getByRole("button", { name: "Withdraw" }).click();
+  await application(support).getByRole("button", { name: "Withdraw" }).press("Enter");
   await application(support).getByText("Withdrawn", { exact: true }).waitFor();
+  await expect.poll(() => application(support).evaluate(row => row === document.activeElement)).toBe(true);
   await add(sales);
   expect(await rows("k2")).toEqual([["o1", "withdrawn", "r1"], ["o3", "draft", "r1"]]);
 });
@@ -114,6 +148,7 @@ test("Case 4 — Naledi can draft, focus the missing summary and then present", 
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
   await application(engineer).getByText("Presented", { exact: true }).waitFor();
+  await expect.poll(() => application(engineer).evaluate(row => row === document.activeElement)).toBe(true);
   expect(await rows("k3")).toEqual([["o4", "presented", "r1"]]);
   expect((await db.query("SELECT summary FROM candidates WHERE id='k3'")).rows[0].summary)
     .toBe("Resolves technical support requests.");
@@ -200,11 +235,20 @@ test("A stale window refreshes after the other recruiter has already presented P
   const { omar, danaButton, omarButton } = await peterWindows();
   await danaButton.click();
   await application(support).getByText("Presented", { exact: true }).waitFor();
+  const conflict = omar.waitForResponse(res => res.url().endsWith("/present"));
+  const refreshed = omar.waitForResponse(res => res.url().endsWith("/api/candidates/k6"));
   await omarButton.click();
+  expect((await conflict).status()).toBe(409);
+  expect((await refreshed).status()).toBe(200);
   await omar.getByRole("main").getByRole("alert").waitFor();
   expect(await omar.getByRole("main").getByRole("alert").innerText()).toContain("Reserved for Example Dental");
   await application(support, omar).getByText("Presented", { exact: true }).waitFor();
   expect(await omarButton.count()).toBe(0);
+  await application(sales, omar).getByText("Draft", { exact: true }).waitFor();
+  expect(await application(sales, omar).innerText()).toContain("Your draft is still saved.");
+  await verifyOpenings(omar);
+  expect(await opening(engineer, omar).innerText()).toContain("Reserved for Example Dental");
+  expect(await opening("Office Assistant", omar).getByRole("button").isEnabled()).toBe(true);
   expect(await rows("k6")).toEqual([["o1", "presented", "r1"], ["o3", "draft", null]]);
 });
 
@@ -251,9 +295,11 @@ test("An in-flight draft disables repeat submissions and a failed refresh offers
   await addButton.click();
   await page.getByText("Updating applications…").waitFor();
   expect(await addButton.isDisabled()).toBe(true);
+  await recruiter().focus();
   gate.resolve();
   await page.getByRole("main").getByRole("alert").waitFor();
   expect(await addButton.isDisabled()).toBe(true);
+  expect(await recruiter().evaluate(select => select === document.activeElement)).toBe(true);
   await page.getByRole("button", { name: "Retry" }).click();
   await application(support).getByText("Draft", { exact: true }).waitFor();
   expect(await rows("k1")).toEqual([["o1", "draft", "r1"]]);

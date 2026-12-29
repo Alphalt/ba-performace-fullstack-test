@@ -24,14 +24,14 @@ function JobInfo({ job, application }: { job: Job; application?: Application }) 
 function OpeningRow({ job, disabled, add }: {
   job: Job;
   disabled: boolean;
-  add: (job: Job) => void;
+  add: () => void;
 }) {
   const { activeApplicationId, add: decision } = job;
   return (
-    <article className="opening" aria-label={job.title}>
+    <article className="opening" aria-label={job.title} id={`opening-${job.id}`} tabIndex={-1}>
       <JobInfo job={job} />
       {decision.allowed ? (
-        <button disabled={disabled} onClick={() => add(job)} aria-describedby={job.id}>
+        <button disabled={disabled} onClick={add} aria-describedby={job.id}>
           <span aria-hidden="true">+ </span>Add as draft
         </button>
       ) : (
@@ -121,13 +121,20 @@ export function CandidateView({ id }: { id: string }) {
   const editing = summary !== null;
   const returnFocus = useRef<string | null>(null);
 
-  // A recruiter fixing a missing summary can continue from the same draft.
+  // Restore the keyboard position when a control disappears. Leave focus alone
+  // if the recruiter has already moved elsewhere while the request was pending.
   useEffect(() => {
-    if (!editing && returnFocus.current) {
+    if (editing || pending || !returnFocus.current) return;
+    if (document.activeElement === document.body) {
       document.getElementById(returnFocus.current)?.focus();
-      returnFocus.current = null;
     }
-  }, [editing]);
+    returnFocus.current = null;
+  }, [editing, pending]);
+
+  function updateRow(rowId: string, change: () => Promise<boolean>) {
+    returnFocus.current = rowId;
+    void change();
+  }
 
   if (!profile) {
     if (!loadError) return <p className="empty" role="status">Loading candidate…</p>;
@@ -201,7 +208,8 @@ export function CandidateView({ id }: { id: string }) {
         <section aria-labelledby="openings" className="panel">
           <h2 id="openings" tabIndex={-1}>Openings <span className="count">{openings.length}</span></h2>
           {openings.map(job => (
-            <OpeningRow key={job.id} job={job} disabled={disabled || editing} add={actions.add} />
+            <OpeningRow key={job.id} job={job} disabled={disabled || editing}
+              add={() => updateRow(`opening-${job.id}`, () => actions.add(job))} />
           ))}
         </section>
         <section aria-labelledby="applications" className="panel">
@@ -221,11 +229,12 @@ export function CandidateView({ id }: { id: string }) {
           )}
           {applications.toReversed().map(application => {
             const job = jobs.get(application.openingId)!;
+            const rowId = `application-${application.id}`;
             return (
               <ApplicationRow key={application.id} job={job} application={application}
-                disabled={disabled || editing} edit={() => startEditing(`application-${application.id}`)}
-                present={() => actions.present(application.id, job)}
-                withdraw={() => actions.withdraw(application.id, job)} />
+                disabled={disabled || editing} edit={() => startEditing(rowId)}
+                present={() => updateRow(rowId, () => actions.present(application.id, job))}
+                withdraw={() => updateRow(rowId, () => actions.withdraw(application.id, job))} />
             );
           })}
         </section>
