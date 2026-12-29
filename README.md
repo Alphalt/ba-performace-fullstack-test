@@ -2,7 +2,9 @@
 
 Recruiters can search six fictional candidates by name or role, open a profile and save a draft in **one click**. Each opening shows its status separately from the candidate's eligibility. A blocked action includes a reason and a next step. Choose Dana or Omar in the header. Each tab keeps its own selection.
 
-**Public demo** — Pending deployment. [Run locally](#run-locally) without a hosting account.
+**[Open the live app](https://ba-performace-fullstack-test.vercel.app)** · [Run locally](#run-locally)
+
+The public demo uses shared fictional data. No sign-in is required. Changes persist for other visitors, so use only fictional information.
 
 ## Run locally
 
@@ -97,7 +99,9 @@ The profile includes an `add` decision per opening and `present` and `withdraw` 
 
 ## Vercel and Neon setup
 
-This is an administrative checklist for a future deployment. It requires access to the Git repository, Vercel project and Neon database. Only the local rehearsal has been verified.
+Vercel deploys GitHub `main` with Next.js and Node.js 24. The Neon integration is scoped to production. The initial deployment used the Neon SQL editor to apply both migrations, record their filenames and insert the sample in a single transaction after checking that the schema was empty. The steps below cover setting up another instance with the locally tested seed command.
+
+The public check covered the directory, search, direct profiles and saving a draft for Lucia. The draft persisted after reload. After removing the test draft, the five original application rows were verified in Neon.
 
 1. Choose a dedicated, empty demo database in Neon. Keep preview, local and test data separate. Confirm the project, branch and database before running any administrative command.
 2. From a trusted checkout with dependencies installed, supply the **direct** database URL as `DEMO_DATABASE_URL` through a temporary secret environment variable. Run `npm run db:seed` once, then remove the variable. It applies migrations, locks all five tables, checks that each is empty and inserts the [original sample](scripts/sample-data.sql) in one transaction. It refuses existing rows and never falls back to `DATABASE_URL`. To restore a used demo, seed a fresh empty database and switch the demo connection after verification. Keep the previous database until the switch is verified.
@@ -118,7 +122,7 @@ ORDER BY c.id, a.id;
 ```
 
 4. Import the repository root with the [Next.js preset on Vercel](https://vercel.com/docs/frameworks/full-stack/nextjs), Node.js 24 and `npm run build`. Check the actual integration variable names. Set the server-only production `DATABASE_URL` to the [Neon pooled URL](https://neon.com/docs/connect/connection-pooling). Keep the administrative URL out of the app. Never use a `NEXT_PUBLIC_` prefix. Builds and requests do not migrate or reset data.
-5. After approval, deploy with those settings. [Environment changes](https://vercel.com/docs/environment-variables) require a new deployment. In a signed-out private window, check the list, a direct profile URL, a draft and persistence on reload. Restore the sample using the fresh database procedure above, repeat the read-only checks and add the verified public link here.
+5. Deploy with those settings. [Environment changes](https://vercel.com/docs/environment-variables) require a new deployment. In a signed-out private window, check the list, a direct profile URL, a draft and persistence on reload. Restore the sample using the fresh database procedure above and repeat the read-only checks.
 
 ## How I used AI
 
